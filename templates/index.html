@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block page_title %}Dashboard{% endblock %}
+{% block page_sub %}Monitor and control your local SSH honeypot.{% endblock %}
+{% block content %}
+<div class="grid stats">
+  <div class="card stat">
+    <div class="stat-label">Fake users</div>
+    <div class="stat-value">{{ stats.users }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Auth attempts</div>
+    <div class="stat-value">{{ stats.attempts }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Successful logins</div>
+    <div class="stat-value good">{{ stats.successes }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Commands captured</div>
+    <div class="stat-value">{{ stats.commands }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Sessions</div>
+    <div class="stat-value">{{ stats.sessions }}</div>
+  </div>
+  <div class="card stat">
+    <div class="stat-label">Unique IPs</div>
+    <div class="stat-value">{{ stats.unique_ips }}</div>
+  </div>
+</div>
+
+<div class="grid two">
+  <div class="card">
+    <div class="card-header">
+      <h2>Honeypot control</h2>
+      <span class="badge {% if hp_running %}badge-on{% else %}badge-off{% endif %}">{{ "running" if hp_running else "stopped" }}</span>
+    </div>
+    <p class="muted">Configure the bind address and port, then start the fake SSH server. Use <code>127.0.0.1</code> to keep it local-only.</p>
+    <form method="post" action="{{ url_for('start_honeypot') }}" class="form-grid">
+      <label class="field">
+        <span>Bind host</span>
+        <input type="text" name="host" value="{{ hp_host }}" placeholder="127.0.0.1">
+      </label>
+      <label class="field">
+        <span>Port</span>
+        <input type="number" name="port" value="{{ hp_port }}" min="1" max="65535">
+      </label>
+      <div class="field actions-row">
+        <button class="btn btn-primary" type="submit">Save &amp; Start</button>
+      </div>
+    </form>
+    <div class="hint">
+      Connect to it with: <code>ssh -p {{ hp_port }} &lt;user&gt;@{{ hp_host }}</code>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>How it works</h2>
+    </div>
+    <ul class="bullets">
+      <li>Add a <strong>fake user</strong> (username/password) in the Fake Users page.</li>
+      <li>Start the honeypot. It listens on a local SSH port using a fake shell.</li>
+      <li>Any login attempt is recorded. Only credentials you created will "succeed".</li>
+      <li>Commands typed inside the fake shell are captured in Logs.</li>
+    </ul>
+    <p class="muted small note">This is a defensive honeypot for learning/monitoring. It does not provide a real shell or execute commands.</p>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Recent auth attempts</h2>
+    <a class="link" href="{{ url_for('logs', tab='attempts') }}">View all</a>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>Time (UTC)</th>
+          <th>IP</th>
+          <th>Username</th>
+          <th>Password</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td class="mono">{{ a.ts }}</td>
+          <td class="mono">{{ a.ip }}</td>
+          <td>{{ a.username }}</td>
+          <td class="mono">{{ a.password }}</td>
+          <td>
+            {% if a.success %}
+              <span class="pill pill-ok">success</span>
+            {% else %}
+              <span class="pill pill-bad">failed</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">No attempts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

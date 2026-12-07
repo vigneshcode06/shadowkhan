@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block page_title %}Logs{% endblock %}
+{% block page_sub %}Captured authentication attempts and shell activity.{% endblock %}
+{% block content %}
+<div class="card">
+  <div class="card-header">
+    <div class="tabs">
+      <a class="tab {% if tab == 'attempts' %}active{% endif %}" href="{{ url_for('logs', tab='attempts') }}">Auth attempts</a>
+      <a class="tab {% if tab == 'sessions' %}active{% endif %}" href="{{ url_for('logs', tab='sessions') }}">Sessions</a>
+      <a class="tab {% if tab == 'commands' %}active{% endif %}" href="{{ url_for('logs', tab='commands') }}">Commands</a>
+    </div>
+    <form method="post" action="{{ url_for('clear_logs') }}" onsubmit="return confirm('Clear all logs?');">
+      <button class="btn btn-ghost btn-small" type="submit">Clear logs</button>
+    </form>
+  </div>
+
+  {% if tab == 'attempts' %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Time (UTC)</th><th>IP</th><th>Username</th><th>Password</th><th>Result</th></tr>
+      </thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td class="mono">{{ a.ts }}</td>
+          <td class="mono">{{ a.ip }}</td>
+          <td>{{ a.username }}</td>
+          <td class="mono">{{ a.password }}</td>
+          <td>{% if a.success %}<span class="pill pill-ok">success</span>{% else %}<span class="pill pill-bad">failed</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">No attempts recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% elif tab == 'sessions' %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Time (UTC)</th><th>IP</th><th>Username</th></tr>
+      </thead>
+      <tbody>
+        {% for s in sessions %}
+        <tr>
+          <td class="mono">{{ s.ts }}</td>
+          <td class="mono">{{ s.ip }}</td>
+          <td>{{ s.username }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="3" class="empty">No sessions recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% else %}
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr><th>Time (UTC)</th><th>IP</th><th>Username</th><th>Command</th></tr>
+      </thead>
+      <tbody>
+        {% for c in commands %}
+        <tr>
+          <td class="mono">{{ c.ts }}</td>
+          <td class="mono">{{ c.ip }}</td>
+          <td>{{ c.username }}</td>
+          <td class="mono">{{ c.command }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">No commands captured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

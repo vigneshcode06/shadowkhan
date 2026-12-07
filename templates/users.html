@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block page_title %}Fake Users{% endblock %}
+{% block page_sub %}Create credentials that the honeypot will accept.{% endblock %}
+{% block content %}
+<div class="grid two">
+  <div class="card">
+    <div class="card-header">
+      <h2>Add fake user</h2>
+    </div>
+    <p class="muted">When an attacker logs in with one of these credentials, the login is marked as successful and a fake shell is presented.</p>
+    <form method="post" action="{{ url_for('users') }}" class="form-stack">
+      <label class="field">
+        <span>Username</span>
+        <input type="text" name="username" placeholder="e.g. admin" required>
+      </label>
+      <label class="field">
+        <span>Password</span>
+        <input type="text" name="password" placeholder="e.g. admin123" required>
+      </label>
+      <div class="actions-row">
+        <button class="btn btn-primary" type="submit">Add user</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h2>Notes</h2>
+    </div>
+    <ul class="bullets">
+      <li>These accounts exist <strong>only inside the honeypot</strong>. They are not system users.</li>
+      <li>Use realistic but harmless credentials to study attacker behavior.</li>
+      <li>Passwords are stored locally in <code>honeypot.db</code> so you can review attempts.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <h2>Configured users</h2>
+    <span class="muted small">{{ users|length }} total</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Username</th>
+          <th>Password</th>
+          <th>Created (UTC)</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="mono">{{ u.id }}</td>
+          <td>{{ u.username }}</td>
+          <td class="mono">{{ u.password }}</td>
+          <td class="mono">{{ u.created_at }}</td>
+          <td class="right">
+            <form method="post" action="{{ url_for('delete_user', user_id=u.id) }}" onsubmit="return confirm('Delete this user?');">
+              <button class="btn btn-danger btn-small" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">No fake users yet. Add one to allow a "successful" login.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

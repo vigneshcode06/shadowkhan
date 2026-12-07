@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+honeypot.db
+host.key
+.env

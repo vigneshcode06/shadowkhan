@@ -17,34 +17,23 @@
         </div>
       </div>
       <nav class="nav">
-        <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="{{ url_for('index') }}">Dashboard</a>
-        <a class="nav-link {% if request.path.startswith('/users') %}active{% endif %}" href="{{ url_for('users') }}">Fake Users</a>
+        <a class="nav-link {% if request.path.startswith('/users') or request.path == '/' %}active{% endif %}" href="{{ url_for('users') }}">Fake Users</a>
         <a class="nav-link {% if request.path.startswith('/logs') %}active{% endif %}" href="{{ url_for('logs') }}">Logs</a>
       </nav>
       <div class="sidebar-footer">
-        <div class="status-pill {% if hp_running %}on{% else %}off{% endif %}">
+        <div class="status-pill {% if nav_running %}on{% else %}off{% endif %}">
           <span class="dot"></span>
-          <span>{{ "RUNNING" if hp_running else "STOPPED" }}</span>
+          <span>{{ nav_running }} RUNNING</span>
         </div>
-        <div class="muted small">SSH: {{ hp_host }}:{{ hp_port }}</div>
+        <div class="muted small">SSH host: {{ hp_host }}</div>
       </div>
     </aside>
 
     <main class="main">
       <header class="topbar">
         <div>
-          <h1 class="page-title">{% block page_title %}Dashboard{% endblock %}</h1>
-          <p class="page-sub">{% block page_sub %}Monitor and control your local SSH honeypot.{% endblock %}</p>
-        </div>
-        <div class="topbar-actions">
-          <form method="post" action="{{ url_for('start_honeypot') }}" class="inline-form">
-            <input type="hidden" name="host" value="{{ hp_host }}">
-            <input type="hidden" name="port" value="{{ hp_port }}">
-            <button class="btn btn-primary" type="submit" {% if hp_running %}disabled{% endif %}>Start</button>
-          </form>
-          <form method="post" action="{{ url_for('stop_honeypot') }}" class="inline-form">
-            <button class="btn btn-ghost" type="submit" {% if not hp_running %}disabled{% endif %}>Stop</button>
-          </form>
+          <h1 class="page-title">{% block page_title %}Fake Users{% endblock %}</h1>
+          <p class="page-sub">{% block page_sub %}Create fake accounts, give each a port, and run them as separate honeypots.{% endblock %}</p>
         </div>
       </header>
 

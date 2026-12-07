@@ -19,9 +19,11 @@ def ensure_host_key(path=HOST_KEY_PATH):
 
 
 class HoneyServer(paramiko.ServerInterface):
-    def __init__(self, db, client_ip):
+    def __init__(self, db, client_ip, credentials=None, owner_id=None):
         self.db = db
         self.client_ip = client_ip
+        self.credentials = credentials
+        self.owner_id = owner_id
         self.username = None
         self.event = threading.Event()
 
@@ -35,8 +37,12 @@ class HoneyServer(paramiko.ServerInterface):
 
     def check_auth_password(self, username, password):
         self.username = username
-        ok = self.db.check_credentials(username, password)
-        self.db.log_attempt(self.client_ip, username, password, ok)
+        if self.credentials is not None:
+            cred_user, cred_pass = self.credentials
+            ok = (username == cred_user and password == cred_pass)
+        else:
+            ok = self.db.check_credentials(username, password)
+        self.db.log_attempt(self.client_ip, username, password, ok, self.owner_id)
         if ok:
             return paramiko.AUTH_SUCCESSFUL
         return paramiko.AUTH_FAILED
@@ -53,7 +59,7 @@ class HoneyServer(paramiko.ServerInterface):
             cmd = command.decode("utf-8", errors="replace")
         except Exception:
             cmd = str(command)
-        self.db.log_command(self.client_ip, self.username or "?", cmd)
+        self.db.log_command(self.client_ip, self.username or "?", cmd, self.owner_id)
         return False
 
 
@@ -70,15 +76,16 @@ def build_fake_fs(user):
     }
 
 
-def handle_client(client_sock, addr, db, host_key, stop_event=None):
+def handle_client(client_sock, addr, db, host_key, stop_event=None, credentials=None, owner_id=None):
     client_ip = addr[0]
     transport = None
     chan = None
+    session_id = None
     try:
         transport = paramiko.Transport(client_sock)
         transport.local_version = "SSH-2.0-OpenSSH_8.9p1 Ubuntu-3ubuntu0.6"
         transport.add_server_key(host_key)
-        server = HoneyServer(db, client_ip)
+        server = HoneyServer(db, client_ip, credentials=credentials, owner_id=owner_id)
         try:
             transport.start_server(server=server)
         except (paramiko.SSHException, EOFError, OSError):
@@ -92,7 +99,7 @@ def handle_client(client_sock, addr, db, host_key, stop_event=None):
             return
 
         username = server.username or "user"
-        db.log_session_start(client_ip, username)
+        session_id = db.log_session_start(client_ip, username, owner_id)
         send(chan, "Welcome to Ubuntu 22.04.4 LTS (GNU/Linux 5.15.0-91-generic x86_64)\r\n\r\n")
         cwd = f"/home/{username}"
         hostname = "ubuntu-srv"
@@ -115,7 +122,7 @@ def handle_client(client_sock, addr, db, host_key, stop_event=None):
                     cmd = buff.strip()
                     buff = ""
                     if cmd:
-                        db.log_command(client_ip, username, cmd)
+                        db.log_command(client_ip, username, cmd, owner_id)
                         out, cwd, should_exit = run_fake_command(cmd, cwd, username, hostname, fs)
                         if out:
                             send(chan, out)
@@ -139,6 +146,11 @@ def handle_client(client_sock, addr, db, host_key, stop_event=None):
     except Exception as e:
         log.debug("client handler error: %s", e)
     finally:
+        if session_id is not None:
+            try:
+                db.log_session_end(session_id)
+            except Exception:
+                pass
         try:
             if chan:
                 chan.close()
@@ -309,10 +321,12 @@ def resolve_path(cwd, path, user):
 
 
 class SSHHoneypot:
-    def __init__(self, db, host="127.0.0.1", port=2222):
+    def __init__(self, db, host="127.0.0.1", port=2222, credentials=None, owner_id=None):
         self.db = db
         self.host = host
         self.port = port
+        self.credentials = credentials
+        self.owner_id = owner_id
         self._stop = threading.Event()
         self._thread = None
         self._sock = None
@@ -399,10 +413,74 @@ class SSHHoneypot:
 
     def _handle_client_wrapper(self, client, addr):
         try:
-            handle_client(client, addr, self.db, self.host_key, self._stop)
+            handle_client(
+                client, addr, self.db, self.host_key, self._stop,
+                credentials=self.credentials, owner_id=self.owner_id,
+            )
         finally:
             self._unregister(client)
             try:
                 client.close()
             except Exception:
                 pass
+
+
+class HoneypotManager:
+    """Runs one fake SSH server per fake user, each on its own port."""
+
+    def __init__(self, db, host="127.0.0.1"):
+        self.db = db
+        self.host = host
+        self._hps = {}
+        self._lock = threading.Lock()
+
+    def is_running(self, user_id):
+        with self._lock:
+            hp = self._hps.get(user_id)
+            return bool(hp and hp.running)
+
+    def start_user(self, user):
+        user_id = user["id"]
+        port = user.get("port")
+        if not port:
+            return False, "This user has no port configured"
+        with self._lock:
+            existing = self._hps.get(user_id)
+            if existing and existing.running:
+                return False, "This user's honeypot is already running"
+            for uid, other in self._hps.items():
+                if uid != user_id and other.running and other.port == port:
+                    return False, f"Port {port} is already in use by another user"
+            hp = SSHHoneypot(
+                self.db,
+                host=self.host,
+                port=port,
+                credentials=(user["username"], user["password"]),
+                owner_id=user_id,
+            )
+            ok, msg = hp.start()
+            if ok:
+                self._hps[user_id] = hp
+            return ok, msg
+
+    def stop_user(self, user_id):
+        with self._lock:
+            hp = self._hps.pop(user_id, None)
+        if not hp:
+            return False, "Honeypot is not running"
+        return hp.stop()
+
+    def stop_all(self):
+        with self._lock:
+            hps = list(self._hps.values())
+            self._hps = {}
+        for hp in hps:
+            try:
+                hp.stop()
+            except Exception:
+                pass
+
+    def start_all(self):
+        for user in self.db.list_users():
+            if user.get("port"):
+                self.start_user(user)

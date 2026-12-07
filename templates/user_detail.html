@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block page_title %}{{ user.username }}{% endblock %}
+{% block page_sub %}Honeypot on {{ hp_host }}:{{ user.port if user.port else "-" }}{% endblock %}
+{% block content %}
+<div class="crumb">
+  <a href="{{ url_for('users') }}">Fake Users</a>
+  <span>/</span>
+  <span>{{ user.username }}</span>
+</div>
+
+<div class="card">
+  <div class="card-header">
+    <div class="user-head">
+      <h2>{{ user.username }}</h2>
+      {% if running %}<span class="pill pill-ok">running</span>{% else %}<span class="pill pill-off">stopped</span>{% endif %}
+    </div>
+    <div class="actions">
+      {% if running %}
+      <form method="post" action="{{ url_for('stop_user', user_id=user.id) }}" class="inline-form">
+        <button class="btn btn-ghost" type="submit">Stop</button>
+      </form>
+      {% else %}
+      <form method="post" action="{{ url_for('start_user', user_id=user.id) }}" class="inline-form">
+        <button class="btn btn-primary" type="submit">Start</button>
+      </form>
+      {% endif %}
+      <form method="post" action="{{ url_for('clear_user_logs', user_id=user.id) }}" class="inline-form" onsubmit="return confirm('Clear logs for {{ user.username }}?');">
+        <button class="btn btn-ghost btn-small" type="submit">Clear logs</button>
+      </form>
+    </div>
+  </div>
+  <div class="meta-grid">
+    <div><span class="meta-label">Username</span><span class="mono">{{ user.username }}</span></div>
+    <div><span class="meta-label">Password</span><span class="mono">{{ user.password }}</span></div>
+    <div><span class="meta-label">Port</span><span class="mono">{{ user.port if user.port else "-" }}</span></div>
+    <div><span class="meta-label">Created</span><span class="mono">{{ user.created_at }}</span></div>
+    <div><span class="meta-label">Connect</span><span class="mono">ssh -p {{ user.port }} {{ user.username }}@{{ hp_host }}</span></div>
+  </div>
+</div>
+
+<div class="grid stats">
+  <div class="card stat"><div class="stat-label">Attempts</div><div class="stat-value">{{ summary.attempts or 0 }}</div></div>
+  <div class="card stat"><div class="stat-label">Successes</div><div class="stat-value good">{{ summary.successes or 0 }}</div></div>
+  <div class="card stat"><div class="stat-label">Unique IPs</div><div class="stat-value">{{ summary.unique_ips or 0 }}</div></div>
+  <div class="card stat"><div class="stat-label">Commands</div><div class="stat-value">{{ summary.commands or 0 }}</div></div>
+  <div class="card stat"><div class="stat-label">Time stayed</div><div class="stat-value">{{ summary.total_seconds|duration }}</div></div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2>Login attempts</h2><span class="muted small">{{ attempts|length }} shown</span></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Time (UTC)</th><th>IP</th><th>Username</th><th>Password</th><th>Result</th></tr></thead>
+      <tbody>
+        {% for a in attempts %}
+        <tr>
+          <td class="mono">{{ a.ts }}</td>
+          <td class="mono">{{ a.ip }}</td>
+          <td>{{ a.username }}</td>
+          <td class="mono">{{ a.password }}</td>
+          <td>{% if a.success %}<span class="pill pill-ok">success</span>{% else %}<span class="pill pill-bad">failed</span>{% endif %}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="5" class="empty">No attempts yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header"><h2>Commands run in this SSH user</h2><span class="muted small">{{ commands|length }} shown</span></div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Time (UTC)</th><th>IP</th><th>SSH user</th><th>Command</th></tr></thead>
+      <tbody>
+        {% for c in commands %}
+        <tr>
+          <td class="mono">{{ c.ts }}</td>
+          <td class="mono">{{ c.ip }}</td>
+          <td>{{ c.username }}</td>
+          <td class="mono">{{ c.command }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="4" class="empty">No commands captured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

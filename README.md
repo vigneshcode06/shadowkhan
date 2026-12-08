@@ -1,43 +1,75 @@
-# ShadowKhan - SSH Honeypot (local)
+# ShadowKhan
 
-A small local SSH honeypot with a web interface. Create fake users (username, password, port), start/stop each one, and view per-user activity.
+ShadowKhan is a local SSH honeypot with a web dashboard. It lets you create fake SSH users, run a honeypot listener per user on a chosen port, and monitor attacker activity from the browser.
+
+## Features
+
+- Create fake SSH users with a username, password, and port
+- Run one SSH honeypot listener per fake user
+- Capture login attempts (IP, username, password, success/failure)
+- Record shell sessions and commands entered by attackers
+- View per-user stats and global logs from a web interface
+- Fake interactive shell with common commands (ls, cd, cat, pwd, whoami, etc.)
+
+## Requirements
+
+- Python 3.10+
+- pip
 
 ## Setup
 
 ```bash
 python3 -m venv .venv
-. .venv/bin/activate
+source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
 ## Run
 
 ```bash
-. .venv/bin/activate
+source .venv/bin/activate
 python app.py
 ```
 
-Open `http://127.0.0.1:5000`.
+Open `http://127.0.0.1:5000` in your browser.
 
-1. On **Fake Users**, create a user with a username, password and port.
-2. Click **Start** on that user to launch its honeypot.
-3. Test it: `ssh -p <port> <username>@127.0.0.1`.
-4. Click the username to open its detail page: attempts, successes, unique IPs,
-   sessions with duration, and every shell command typed.
+## Usage
 
-Each fake user runs its own listener on its own port and only accepts that
-user's credentials.
+1. Go to the Fake Users page and create a user with a username, password, and port.
+2. Click Start to launch the honeypot for that user.
+3. Connect to it from another terminal:
 
-## Config (env vars)
+```bash
+ssh -p <port> <username>@127.0.0.1
+```
 
-- `WEB_HOST` / `WEB_PORT` - web UI bind (default `127.0.0.1:5000`)
-- `HP_HOST` - address the fake SSH servers bind to (default `127.0.0.1`)
-- `AUTO_START=1` - start every configured fake user with the web app
-- `HONEYPOT_DB` - sqlite path (default `honeypot.db`)
-- `SECRET_KEY` - Flask session secret
+4. Open the user detail page to view attempts, sessions, and captured commands.
+
+Each fake user listens on its own port and accepts only the configured credentials.
+
+## Configuration
+
+The application can be configured with environment variables:
+
+- `WEB_HOST` - Web dashboard host (default: `127.0.0.1`)
+- `WEB_PORT` - Web dashboard port (default: `5000`)
+- `HP_HOST` - Honeypot bind address (default: `127.0.0.1`)
+- `AUTO_START=1` - Start all configured honeypots on app launch
+- `HONEYPOT_DB` - SQLite database path (default: `honeypot.db`)
+- `SECRET_KEY` - Flask session secret key
+- `FLASK_DEBUG=1` - Enable Flask debug mode
+
+## Project Structure
+
+- `app.py` - Flask web application and routes
+- `honeypot.py` - SSH honeypot server and fake shell handling
+- `db.py` - SQLite storage and logging
+- `templates/` - HTML templates for the dashboard
+- `static/` - Static assets
 
 ## Notes
 
-- Local-only by default. Use `HP_HOST=0.0.0.0` to expose it on your network.
-- The "shell" is fake and does not execute real commands.
-- Data lives in `honeypot.db` (SQLite); the SSH host key is `host.key`. Both are gitignored.
+- By default, the web app and honeypot listeners bind to `127.0.0.1` (local only).
+- To expose the honeypot on your network, set `HP_HOST=0.0.0.0`. Only do this on systems you own and control.
+- The honeypot provides a simulated shell and does not execute real commands on the host.
+- Activity is stored in `honeypot.db` (SQLite). The generated SSH host key is stored in `host.key`. Both are ignored by git.
